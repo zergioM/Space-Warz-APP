@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
 
 
 @Composable
@@ -39,13 +40,17 @@ fun GameScreen() {
     //Estado del juego
     var playerInitialized by remember { mutableStateOf(false) }
     var screenWidth by remember { mutableStateOf(0f) }
+    var screenHeight by remember { mutableStateOf(0f) }
     //Estado de la puntuación
     var score by remember { mutableStateOf(0) }
     //Estado de la vida
     var lives by remember { mutableStateOf(3) }
+    var gameOver by remember { mutableStateOf(false) }
     // val enemies = createEnemyFormation()
     var enemies by remember { mutableStateOf(createEnemyFormation()) }
     var enemyDirection by remember { mutableStateOf(1f) }
+    var enemySpeed by remember { mutableStateOf(5f) }
+    var enemyDropDistance by remember { mutableStateOf(20f) }
     //Estado de los disparos
     var fireRequested by remember { mutableStateOf(false) }
     var bullets by remember { mutableStateOf(listOf<Bullet>()) }
@@ -68,17 +73,77 @@ fun GameScreen() {
             if(gameStarted && screenWidth>0f && enemies.isNotEmpty()){
                 val enemyWidth = 60f
                 val margin = enemyWidth/2
-                val speed = 3f
+                val speed = 20f
+                val dropDistance = 20f
                 val leftEdge = enemies.minOf { it.x - margin }
                 val rightEdge = enemies.maxOf { it.x + margin }
-                if((enemyDirection > 0f && rightEdge + speed <=screenWidth)||
-                    (enemyDirection < 0f && leftEdge + speed <= 0f)){
+                val reachedEdge = (enemyDirection > 0f && rightEdge + speed >= screenWidth) ||
+                        (enemyDirection < 0f && leftEdge - speed <= 0f)
+
+                if( reachedEdge ){
                     enemyDirection*=-1f
+                    enemies = enemies.map { enemy ->
+                        enemy.copy(y = enemy.y + dropDistance)
+                    }
                 }
                 enemies = enemies.map { enemy ->
                     enemy.copy(x=enemy.x + speed * enemyDirection)
                 }
             }
+        }
+    }
+    // Colisión de enemigos y disparos
+    LaunchedEffect(gameStarted) {
+        while (gameStarted) {
+            val hitBullets = mutableSetOf<Bullet>()
+            val hitEnemies = mutableSetOf<Enemy>()
+            //Detectar colisiones entre enemigos y disparos
+            bullets.forEach { bullet ->
+                enemies.forEach { enemy ->
+                    val collisionX = kotlin.math.abs(bullet.x - enemy.x) < 34f
+                    val collisionY = kotlin.math.abs(bullet.y - enemy.y) < 20f
+                    if (collisionX && collisionY) {
+                        hitBullets.add(bullet)
+                        hitEnemies.add(enemy)
+                    }
+                }
+            }
+            // Eliminar enemigos y disparopa colisionados
+            if (hitBullets.isNotEmpty()){
+                bullets = bullets.filterNot { it in hitBullets }
+                enemies = enemies.filterNot { it in hitEnemies }
+                // Incrementar la puntuación
+                score += hitEnemies.size*100
+            }
+            // Detectar la colisión entre nave y enemigos
+            val hitShip = enemies.filter { enemy ->
+                val collisionX = kotlin.math.abs(enemy.x - playerX) < 70f
+                val collisionY = kotlin.math.abs(enemy.y - playerY) < 50f
+                collisionX && collisionY
+            }
+            // Descontar vidas y eliminar enemigos colisionados
+            if (hitShip.isNotEmpty()){
+                enemies = enemies.filterNot { it in hitShip }
+                lives = (lives - hitShip.size).coerceAtLeast(0)
+                if (lives == 0) {
+                    gameStarted = false
+                    gameOver = true
+                }
+            }
+
+            // Detectar enemigos fuera del limite inferior de la pantalla
+            val enemiesAtBottom = enemies.filter { enemy ->
+                enemy.y + 100f >= screenHeight
+            }
+            if(enemiesAtBottom.isNotEmpty()){
+                enemies = enemies.filterNot { it in enemiesAtBottom }
+            }
+            lives = (lives - enemiesAtBottom.size).coerceAtLeast(0)
+            if(lives==0){
+                gameStarted = false
+                gameOver = true
+            }
+            kotlinx.coroutines.delay(16L)
         }
     }
 
@@ -131,6 +196,40 @@ fun GameScreen() {
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         }
+        // Game over
+        if(gameOver){
+            Text(
+            text = "GAME OVER",
+            color = Color.Red,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Restaurar valores
+        fun resetGame(){
+            score = 0
+            lives = 3
+            bullets = emptyList()
+            enemies = listOf(
+                Enemy(x = screenWidth * 0.25f,
+                    y = screenHeight * 0.18f),
+                Enemy(x = screenWidth * 0.50f,
+                    y = screenHeight * 0.18f),
+                Enemy(x = screenWidth * 0.75f,
+                    y = screenHeight * 0.18f)
+
+            )
+            enemyDirection = 1f
+            playerX = screenWidth / 2f
+            playerY = screenHeight - 80f
+            gameOver = false
+            gameStarted = true
+        }
         //Escenario exclusivo del juego
         Box(modifier = Modifier.fillMaxWidth()
             .weight(1f)){
@@ -138,6 +237,7 @@ fun GameScreen() {
             Canvas(modifier = Modifier.fillMaxSize()
                 .onSizeChanged { size->
                     screenWidth = size.width.toFloat()
+                    screenHeight = size.height.toFloat()
                     if (!playerInitialized) {
                         playerX = size.width / 2f
                         playerY = size.height - 80f
@@ -156,6 +256,9 @@ fun GameScreen() {
                             playerX =( playerX + dragAmount.x)
                                 .coerceIn(shipWidth/2
                                     , screenWidth - shipWidth/2)
+                            playerY = (playerY + dragAmount.y)
+                                .coerceIn(shipWidth/2
+                                    , screenHeight - shipWidth/2)
                         }
                     }
                 )}) {
@@ -208,14 +311,20 @@ fun GameScreen() {
                 alignment = Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically)
         {
-            if(!gameStarted) {
+
+            if(gameOver){
+                Button(onClick = {
+                    resetGame()
+                }, modifier = Modifier.weight(1f)){
+                    Text(text = "RESTART")
+                }
+            }else if(!gameStarted) {
                 Button(onClick = {
                     gameStarted = true
                 },modifier = Modifier.weight(1f)) {
                     Text(text = "START")
                 }
-            }
-            if (gameStarted) {
+            }else{
                 Button(onClick = {
                     bullets = bullets + Bullet(
                         x= playerX,
