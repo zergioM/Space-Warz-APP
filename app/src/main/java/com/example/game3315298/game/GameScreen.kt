@@ -67,7 +67,7 @@ fun GameScreen() {
         }
     }
     //Movimiento horizontal de los enemigos
-    LaunchedEffect(Unit) {
+    /*LaunchedEffect(Unit) {
         while (true) {
             delay(30L)
             if(gameStarted && screenWidth>0f && enemies.isNotEmpty()){
@@ -88,6 +88,32 @@ fun GameScreen() {
                 }
                 enemies = enemies.map { enemy ->
                     enemy.copy(x=enemy.x + speed * enemyDirection)
+                }
+            }
+        }
+    }*/
+    //Movimiento vertical de los enemigos
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30L)
+            if(gameStarted && screenWidth>0f && enemies.isNotEmpty()){
+                val enemyWidth = 60f
+                val margin = enemyWidth/2
+                val speed = 3f
+                val dropDistance = 20f
+                val hightEdge = enemies.minOf { it.y - margin }
+                val floorEdge = enemies.maxOf { it.x + margin }
+                val reachedEdge = (enemyDirection > 0f && floorEdge + speed >= screenWidth) ||
+                        (enemyDirection < 0f && hightEdge - speed <= 0f)
+
+                if(reachedEdge){
+                    enemyDirection*=1f
+                    enemies = enemies.map {enemy ->
+                        enemy.copy(x=enemy.y + dropDistance)
+                    }
+                }
+                enemies = enemies.map { enemy ->
+                    enemy.copy(y=enemy.y + speed * enemyDirection)
                 }
             }
         }
@@ -144,6 +170,21 @@ fun GameScreen() {
                 gameOver = true
             }
             kotlinx.coroutines.delay(16L)
+        }
+    }
+
+    fun generateEnemy(): Enemy{
+        val enemyWidth = 60f
+        val randomX = kotlin.random.Random.nextFloat() *
+                (screenWidth - enemyWidth) + enemyWidth/2f
+        return Enemy(x= randomX,y= 40f)
+    }
+    LaunchedEffect(gameStarted) {
+        while (gameStarted){
+            delay(30L)
+            if(enemies.size<=8 && screenWidth > 0f){
+                enemies = enemies + generateEnemy()
+            }
         }
     }
 
