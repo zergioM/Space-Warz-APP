@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Game3315298"
+rootProject.name = "SpaceWarz"
 include(":app")
