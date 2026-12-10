@@ -19,14 +19,15 @@ object GameConfig {
     // Enemigos
     const val ENEMY_WIDTH = 60f
     const val ENEMY_HEIGHT = 40f
-    const val ENEMY_SPEED = 3f
+    const val ENEMY_SPEED = 100f          // pixeles por segundo
     const val ENEMY_SPAWN_Y = 40f
     const val ENEMY_BOTTOM_LIMIT = 100f
+    const val ENEMY_SPAWN_INTERVAL_MS = 30L
 
     // Proyectiles
     const val BULLET_WIDTH = 8f
     const val BULLET_HEIGHT = 20f
-    const val BULLET_SPEED = 8f
+    const val BULLET_SPEED = 500f         // pixeles por segundo
 
     // Colisiones (distancia maxima entre centros)
     const val BULLET_HIT_X = 34f
@@ -34,7 +35,7 @@ object GameConfig {
     const val SHIP_HIT_X = 70f
     const val SHIP_HIT_Y = 50f
 
-    // Tiempos de actualizacion (milisegundos)
-    const val BULLET_TICK_MS = 16L
-    const val ENEMY_TICK_MS = 30L
+    // Ciclo de juego (milisegundos)
+    const val FRAME_TIME_MS = 16L         // espera entre actualizaciones (~60 por segundo)
+    const val MAX_DELTA_MS = 50L          // tope del tiempo transcurrido, evita saltos
 }

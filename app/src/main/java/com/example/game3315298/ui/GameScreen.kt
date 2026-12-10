@@ -19,18 +19,16 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.example.game3315298.controller.PlayerController
 import com.example.game3315298.engine.GameEngine
-import com.example.game3315298.game.GameConfig
 import com.example.game3315298.game.GameSession
 import com.example.game3315298.ui.components.GameControls
 import com.example.game3315298.ui.components.GameHud
 import com.example.game3315298.ui.components.GameOverMessage
 import com.example.game3315298.ui.components.GameTitle
 import com.example.game3315298.ui.render.drawGame
-import kotlinx.coroutines.delay
 
 /**
  * Pantalla principal del juego. Solo conecta las piezas:
- * estado (GameSession), actualizacion (GameEngine), controles (PlayerController)
+ * estado (GameSession), motor (GameEngine), controles (PlayerController)
  * y componentes visuales. No contiene reglas del juego.
  */
 @Composable
@@ -39,22 +37,10 @@ fun GameScreen() {
     val engine = remember(session) { GameEngine(session) }
     val controller = remember(session) { PlayerController(session) }
 
-    // Proyectiles y colisiones (se unificara con el resto en HU-02)
+    // Un unico ciclo de juego. Se cancela automaticamente cuando la partida
+    // se detiene (gameStarted cambia) o cuando la pantalla sale de la composicion.
     LaunchedEffect(session.gameStarted) {
-        while (session.gameStarted) {
-            engine.updateBullets()
-            engine.resolveCollisions()
-            delay(GameConfig.BULLET_TICK_MS)
-        }
-    }
-
-    // Enemigos: movimiento y aparicion
-    LaunchedEffect(session.gameStarted) {
-        while (session.gameStarted) {
-            delay(GameConfig.ENEMY_TICK_MS)
-            engine.updateEnemies()
-            engine.spawnEnemy()
-        }
+        if (session.gameStarted) engine.run()
     }
 
     Column(

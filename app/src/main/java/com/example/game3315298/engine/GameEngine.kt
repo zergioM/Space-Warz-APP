@@ -5,32 +5,78 @@ import com.example.game3315298.game.GameRules
 import com.example.game3315298.game.GameSession
 import com.example.game3315298.model.Bullet
 import com.example.game3315298.model.Enemy
+import kotlinx.coroutines.delay
 
 /**
- * Centraliza la actualizacion del estado del juego. Cada funcion avanza
- * una parte de la partida un paso; quien la llama decide cada cuanto tiempo.
+ * Motor del juego. Tiene un unico ciclo (game loop) que actualiza todo el
+ * estado de la partida de forma coordinada:
  *
- * En HU-02 estas llamadas se unificaran en un unico ciclo de juego.
+ *   1. Espera un cuadro (FRAME_TIME_MS).
+ *   2. Mide cuanto tiempo real paso desde el cuadro anterior (delta).
+ *   3. Mueve proyectiles y enemigos segun ese tiempo.
+ *   4. Genera enemigos nuevos si corresponde.
+ *   5. Resuelve las colisiones.
+ *
+ * El motor solo modifica el estado (GameSession). Dibujar es trabajo del renderer.
  */
 class GameEngine(private val session: GameSession) {
 
+    private var spawnTimerMs = 0L
+
+    /**
+     * Ejecuta el ciclo mientras la partida este en curso. Es una funcion de
+     * suspension: si la corrutina que la llama se cancela, el ciclo termina
+     * en el siguiente delay sin dejar procesos activos.
+     */
+    suspend fun run() {
+        spawnTimerMs = 0L
+        var lastFrameNanos = System.nanoTime()
+        while (session.gameStarted) {
+            delay(GameConfig.FRAME_TIME_MS)
+            val now = System.nanoTime()
+            val deltaMs = ((now - lastFrameNanos) / 1_000_000L)
+                .coerceIn(0L, GameConfig.MAX_DELTA_MS)
+            lastFrameNanos = now
+            update(deltaMs)
+        }
+    }
+
+    /** Avanza la partida el tiempo indicado. No hace nada si el juego esta detenido. */
+    fun update(deltaMs: Long) {
+        if (!session.gameStarted) return
+        val deltaSeconds = deltaMs / 1000f
+        updateBullets(deltaSeconds)
+        updateEnemies(deltaSeconds)
+        updateSpawner(deltaMs)
+        resolveCollisions()
+    }
+
     /** Avanza los proyectiles hacia arriba y elimina los que salen del escenario. */
-    fun updateBullets() {
+    private fun updateBullets(deltaSeconds: Float) {
         session.bullets = session.bullets
-            .map { it.copy(y = it.y - GameConfig.BULLET_SPEED) }
+            .map { it.copy(y = it.y - GameConfig.BULLET_SPEED * deltaSeconds) }
             .filter { it.y > 0f }
     }
 
     /** Hace descender a los enemigos. */
-    fun updateEnemies() {
+    private fun updateEnemies(deltaSeconds: Float) {
         if (session.screenWidth <= 0f || session.enemies.isEmpty()) return
         session.enemies = session.enemies.map {
-            it.copy(y = it.y + GameConfig.ENEMY_SPEED)
+            it.copy(y = it.y + GameConfig.ENEMY_SPEED * deltaSeconds)
+        }
+    }
+
+    /** Cuenta el tiempo y agrega un enemigo cada ENEMY_SPAWN_INTERVAL_MS. */
+    private fun updateSpawner(deltaMs: Long) {
+        spawnTimerMs += deltaMs
+        if (spawnTimerMs >= GameConfig.ENEMY_SPAWN_INTERVAL_MS) {
+            spawnTimerMs = 0L
+            spawnEnemy()
         }
     }
 
     /** Agrega un enemigo nuevo mientras no se supere el maximo en pantalla. */
-    fun spawnEnemy() {
+    private fun spawnEnemy() {
         if (session.screenWidth <= 0f) return
         if (session.enemies.size <= GameConfig.MAX_ENEMIES_ON_SCREEN) {
             session.enemies = session.enemies + GameRules.createRandomEnemy(session.screenWidth)
@@ -38,7 +84,7 @@ class GameEngine(private val session: GameSession) {
     }
 
     /** Resuelve todas las colisiones y el fin de la partida. */
-    fun resolveCollisions() {
+    private fun resolveCollisions() {
         resolveBulletsVsEnemies()
         resolveEnemiesVsPlayer()
         resolveEnemiesAtBottom()
