@@ -46,7 +46,7 @@ fun GameHud(score: Int, lives: Int) {
     }
 }
 
-/** Titulo que se muestra antes de iniciar la partida. */
+/** Titulo que se muestra en el estado READY. */
 @Composable
 fun GameTitle() {
     Text(
@@ -58,12 +58,29 @@ fun GameTitle() {
     )
 }
 
-/** Mensaje que se muestra cuando la partida termina. */
+/** Mensaje del estado PAUSED. */
+@Composable
+fun GamePausedMessage() {
+    CenteredMessage(text = "PAUSA", color = Color.White)
+}
+
+/** Mensaje del estado GAME_OVER. */
 @Composable
 fun GameOverMessage() {
+    CenteredMessage(text = "GAME OVER", color = Color.Red)
+}
+
+/** Mensaje del estado VICTORY. */
+@Composable
+fun GameVictoryMessage() {
+    CenteredMessage(text = "VICTORIA", color = Color.Green)
+}
+
+@Composable
+private fun CenteredMessage(text: String, color: Color) {
     Text(
-        text = "GAME OVER",
-        color = Color.Red,
+        text = text,
+        color = color,
         fontSize = 32.sp,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
