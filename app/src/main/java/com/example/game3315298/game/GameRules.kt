@@ -26,6 +26,19 @@ object GameRules {
         return Enemy(x = randomX, y = GameConfig.ENEMY_SPAWN_Y)
     }
 
+    /**
+     * Limites del escenario: devuelve la nave con su posicion corregida para que
+     * quede completamente dentro de una pantalla del tamano indicado.
+     */
+    fun keepInBounds(player: Player, width: Float, height: Float): Player {
+        val halfWidth = GameConfig.SHIP_WIDTH / 2f
+        val halfHeight = GameConfig.SHIP_HEIGHT / 2f
+        return player.copy(
+            x = player.x.coerceIn(halfWidth, (width - halfWidth).coerceAtLeast(halfWidth)),
+            y = player.y.coerceIn(halfHeight, (height - halfHeight).coerceAtLeast(halfHeight))
+        )
+    }
+
     fun bulletHitsEnemy(bullet: Bullet, enemy: Enemy): Boolean =
         abs(bullet.x - enemy.x) < GameConfig.BULLET_HIT_X &&
                 abs(bullet.y - enemy.y) < GameConfig.BULLET_HIT_Y

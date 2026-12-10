@@ -1,5 +1,10 @@
 package com.example.game3315298.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -46,6 +51,18 @@ fun GameScreen() {
         if (session.isPlaying) engine.run()
     }
 
+    // Parpadeo de la llama del motor. Se lee dentro del dibujo (flameFlicker.value),
+    // asi solo se vuelve a dibujar el escenario y no toda la pantalla.
+    val flameFlicker = rememberInfiniteTransition(label = "flame").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 120),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "flameFlicker"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -84,17 +101,23 @@ fun GameScreen() {
                         }
                     }
             ) {
-                drawGame(session)
+                drawGame(
+                    session = session,
+                    flicker = if (session.isPlaying) flameFlicker.value else 0.5f
+                )
             }
         }
 
         GameControls(
             state = session.state,
+            speed = session.speedLevel,
             onStart = session::start,
             onPause = session::pause,
             onResume = session::resume,
             onRestart = session::restart,
-            onFire = controller::fire
+            onFire = controller::fire,
+            onDirectionChange = controller::setDirection,
+            onSpeedChange = controller::cycleSpeed
         )
     }
 }

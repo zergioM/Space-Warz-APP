@@ -15,6 +15,8 @@ object GameConfig {
     const val SHIP_HEIGHT = 80f
     const val SHIP_BOTTOM_MARGIN = 80f
     const val SHIP_FIRE_OFFSET_Y = 40f
+    const val SHIP_MAX_TILT_DEGREES = 12f   // inclinacion maxima al moverse
+    const val SHIP_TILT_SMOOTHING = 10f     // que tan rapido se inclina (por segundo)
 
     // Enemigos
     const val ENEMY_WIDTH = 60f
