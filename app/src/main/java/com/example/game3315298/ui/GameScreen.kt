@@ -20,10 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.example.game3315298.controller.PlayerController
 import com.example.game3315298.engine.GameEngine
 import com.example.game3315298.game.GameSession
+import com.example.game3315298.game.GameState
 import com.example.game3315298.ui.components.GameControls
 import com.example.game3315298.ui.components.GameHud
 import com.example.game3315298.ui.components.GameOverMessage
+import com.example.game3315298.ui.components.GamePausedMessage
 import com.example.game3315298.ui.components.GameTitle
+import com.example.game3315298.ui.components.GameVictoryMessage
 import com.example.game3315298.ui.render.drawGame
 
 /**
@@ -38,9 +41,9 @@ fun GameScreen() {
     val controller = remember(session) { PlayerController(session) }
 
     // Un unico ciclo de juego. Se cancela automaticamente cuando la partida
-    // se detiene (gameStarted cambia) o cuando la pantalla sale de la composicion.
-    LaunchedEffect(session.gameStarted) {
-        if (session.gameStarted) engine.run()
+    // deja de estar en PLAYING (pausa o fin) o cuando la pantalla sale de la composicion.
+    LaunchedEffect(session.isPlaying) {
+        if (session.isPlaying) engine.run()
     }
 
     Column(
@@ -52,8 +55,13 @@ fun GameScreen() {
     ) {
         GameHud(score = session.score, lives = session.lives)
 
-        if (!session.gameStarted) GameTitle()
-        if (session.gameOver) GameOverMessage()
+        when (session.state) {
+            GameState.READY -> GameTitle()
+            GameState.PAUSED -> GamePausedMessage()
+            GameState.GAME_OVER -> GameOverMessage()
+            GameState.VICTORY -> GameVictoryMessage()
+            GameState.PLAYING -> Unit
+        }
 
         Box(
             modifier = Modifier
@@ -81,9 +89,10 @@ fun GameScreen() {
         }
 
         GameControls(
-            gameStarted = session.gameStarted,
-            gameOver = session.gameOver,
+            state = session.state,
             onStart = session::start,
+            onPause = session::pause,
+            onResume = session::resume,
             onRestart = session::restart,
             onFire = controller::fire
         )

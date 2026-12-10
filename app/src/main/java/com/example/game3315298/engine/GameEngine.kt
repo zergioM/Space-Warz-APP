@@ -24,14 +24,14 @@ class GameEngine(private val session: GameSession) {
     private var spawnTimerMs = 0L
 
     /**
-     * Ejecuta el ciclo mientras la partida este en curso. Es una funcion de
-     * suspension: si la corrutina que la llama se cancela, el ciclo termina
-     * en el siguiente delay sin dejar procesos activos.
+     * Ejecuta el ciclo mientras la partida este en curso (PLAYING). Es una
+     * funcion de suspension: si la corrutina que la llama se cancela, el
+     * ciclo termina en el siguiente delay sin dejar procesos activos.
      */
     suspend fun run() {
         spawnTimerMs = 0L
         var lastFrameNanos = System.nanoTime()
-        while (session.gameStarted) {
+        while (session.isPlaying) {
             delay(GameConfig.FRAME_TIME_MS)
             val now = System.nanoTime()
             val deltaMs = ((now - lastFrameNanos) / 1_000_000L)
@@ -41,9 +41,9 @@ class GameEngine(private val session: GameSession) {
         }
     }
 
-    /** Avanza la partida el tiempo indicado. No hace nada si el juego esta detenido. */
+    /** Avanza la partida el tiempo indicado. No hace nada si no se esta jugando. */
     fun update(deltaMs: Long) {
-        if (!session.gameStarted) return
+        if (!session.isPlaying) return
         val deltaSeconds = deltaMs / 1000f
         updateBullets(deltaSeconds)
         updateEnemies(deltaSeconds)

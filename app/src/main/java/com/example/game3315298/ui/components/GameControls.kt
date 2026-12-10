@@ -11,13 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.game3315298.game.GameState
 
-/** Fila de botones inferior. Muestra START, FIRE o RESTART segun el estado. */
+/** Fila de botones inferior. Muestra los botones que corresponden al estado actual. */
 @Composable
 fun GameControls(
-    gameStarted: Boolean,
-    gameOver: Boolean,
+    state: GameState,
     onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onRestart: () -> Unit,
     onFire: () -> Unit
 ) {
@@ -28,17 +30,26 @@ fun GameControls(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        when {
-            gameOver -> WeightedButton(text = "RESTART", onClick = onRestart)
-            !gameStarted -> WeightedButton(text = "START", onClick = onStart)
-            else -> WeightedButton(text = "FIRE", onClick = onFire)
+        when (state) {
+            GameState.READY -> WeightedButton(text = "START", onClick = onStart)
+            GameState.PLAYING -> {
+                WeightedButton(text = "PAUSE", onClick = onPause, weight = 1f)
+                WeightedButton(text = "FIRE", onClick = onFire, weight = 2f)
+            }
+            GameState.PAUSED -> WeightedButton(text = "RESUME", onClick = onResume)
+            GameState.GAME_OVER,
+            GameState.VICTORY -> WeightedButton(text = "RESTART", onClick = onRestart)
         }
     }
 }
 
 @Composable
-private fun RowScope.WeightedButton(text: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.weight(1f)) {
+private fun RowScope.WeightedButton(
+    text: String,
+    onClick: () -> Unit,
+    weight: Float = 1f
+) {
+    Button(onClick = onClick, modifier = Modifier.weight(weight)) {
         Text(text = text)
     }
 }
