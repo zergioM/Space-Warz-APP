@@ -5,7 +5,10 @@ import com.example.game3315298.game.GameRules
 import com.example.game3315298.game.GameSession
 import com.example.game3315298.model.Bullet
 import com.example.game3315298.model.Enemy
+import com.example.game3315298.model.ShipStatus
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Motor del juego. Tiene un unico ciclo (game loop) que actualiza todo el
@@ -13,7 +16,7 @@ import kotlinx.coroutines.delay
  *
  *   1. Espera un cuadro (FRAME_TIME_MS).
  *   2. Mide cuanto tiempo real paso desde el cuadro anterior (delta).
- *   3. Mueve proyectiles y enemigos segun ese tiempo.
+ *   3. Mueve la nave, los proyectiles y los enemigos segun ese tiempo.
  *   4. Genera enemigos nuevos si corresponde.
  *   5. Resuelve las colisiones.
  *
@@ -45,10 +48,55 @@ class GameEngine(private val session: GameSession) {
     fun update(deltaMs: Long) {
         if (!session.isPlaying) return
         val deltaSeconds = deltaMs / 1000f
+        updatePlayer(deltaSeconds)
         updateBullets(deltaSeconds)
         updateEnemies(deltaSeconds)
         updateSpawner(deltaMs)
         resolveCollisions()
+    }
+
+    /**
+     * Mueve la nave segun la cruceta, mantiene el estado (IDLE o MOVING)
+     * y suaviza la inclinacion visual. El movimiento por arrastre lo aplica
+     * directamente el controlador; aqui solo se usa su direccion para animar.
+     */
+    private fun updatePlayer(deltaSeconds: Float) {
+        val player = session.player
+        val padX = session.padX
+        val padY = session.padY
+        var x = player.x
+        var y = player.y
+
+        if (padX != 0f || padY != 0f) {
+            // Se normaliza para que avanzar en diagonal no sea mas rapido
+            val length = sqrt(padX * padX + padY * padY)
+            val distance = player.speed * deltaSeconds
+            x += padX / length * distance
+            y += padY / length * distance
+        }
+
+        val intentX = if (padX != 0f) padX else session.dragIntentX
+        val intentY = if (padY != 0f) padY else session.dragIntentY
+        val moving = intentX != 0f || intentY != 0f
+
+        val smoothing = (GameConfig.SHIP_TILT_SMOOTHING * deltaSeconds).coerceAtMost(1f)
+        var tilt = player.tilt + (intentX - player.tilt) * smoothing
+        if (intentX == 0f && abs(tilt) < 0.01f) tilt = 0f
+
+        session.player = GameRules.keepInBounds(
+            player.copy(
+                x = x,
+                y = y,
+                tilt = tilt,
+                status = if (moving) ShipStatus.MOVING else ShipStatus.IDLE
+            ),
+            session.screenWidth,
+            session.screenHeight
+        )
+
+        // La direccion del arrastre vale solo para este cuadro
+        session.dragIntentX = 0f
+        session.dragIntentY = 0f
     }
 
     /** Avanza los proyectiles hacia arriba y elimina los que salen del escenario. */
